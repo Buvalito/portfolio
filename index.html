@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Portfolio">
+<title>Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="w">
+  <div class="hd"><span id="sync"></span><span class="ic"><button class="ib" id="ey"></button><button class="ib" id="rf" aria-label="Vernieuwen"></button><button class="ib" id="mn" aria-label="Menu"></button></span></div>
+  <div class="hero"><small>Totale waarde</small><div class="big" id="tot">€ 0,00</div><div class="pl" id="pl"></div><small id="inv"></small></div>
+  <div class="bar" id="bar" hidden></div>
+  <div class="lgd" id="lgd" hidden></div>
+  <div class="lh" id="lh" hidden><div class="srt"><button class="sbtn" id="sbtn" aria-haspopup="listbox" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span id="slab">Waarde</span><svg class="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="smenu" id="smenu" role="listbox" hidden></div></div><span class="seg"><button class="chip" data-sv="u">Aantal</button><button class="chip" data-sv="i">Geïnvesteerd</button></span></div>
+  <div id="list"></div>
+</div>
+<button class="fab" id="add" aria-label="Asset toevoegen">+</button>
+<div class="sh" id="sh" hidden><div class="card" id="card"></div></div>
+<div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button data-x="undo">Ongedaan maken</button></div>
+<input type="file" id="file" accept="application/json" hidden>
+
+<script src="js/data.js"></script>
+<script src="js/prices.js"></script>
+<script src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
