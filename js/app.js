@@ -1,16 +1,18 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const K = 'portfolio-v1';
-let S = { assets: [] }, cur = null, busy = false, again = false, ed = null, undo = null, tt = 0;
+let S = { assets: [] }, cur = null, busy = false, again = false, ed = null, undo = null, tt = 0, more = false;
 try { S = JSON.parse(localStorage.getItem(K)) || S; } catch (e) {}
 const akey = a => a.kind === 'manual' ? 'm:' + a.name.trim().toLowerCase() : a.kind + ':' + a.sym;
-(function migrate() {
+const ACWI_SYM = ['SPYI.DE', 'IMIE.DE', 'IMIE.PA', 'IMIE.MI'], ACWI_OLD = ['imie', 'acwi imi', 'acwi', 'spdr acwi'];
+function migrate() {
   let ch = false; if (!Array.isArray(S.assets)) S.assets = [];
-  S.assets.forEach(a => { if (a.sym === 'SPYI.DE' && a.name === 'IMIE') { a.name = 'ACWI IMI'; ch = true; } });
+  S.assets.forEach(a => { if (ACWI_SYM.includes(a.sym) && ACWI_OLD.includes(String(a.name).trim().toLowerCase())) { a.name = 'SPDR ACWI IMI'; ch = true; } });
   const seen = {};
   S.assets = S.assets.filter(a => { const f = seen[akey(a)]; if (!f) { seen[akey(a)] = a; return true; } f.buys.push(...a.buys); if (!(f.px > 0) && a.px > 0) f.px = a.px; ch = true; return false; });
   if (ch) try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {}
-})();
+}
+migrate();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
 
@@ -90,8 +92,9 @@ function render(keep) {
   let inv = 0, v = 0; L.forEach(a => { const c = calc(a); inv += c.inv; v += c.v ?? c.inv; });
   $('ey').innerHTML = S.hide ? EYE_OFF : EYE; $('ey').setAttribute('aria-label', S.hide ? 'Bedragen tonen' : 'Bedragen verbergen');
   $('tot').textContent = eur(v);
+  $('stats').hidden = !inv;
   $('pl').innerHTML = inv ? ret(v - inv, (v / inv - 1) * 100) : '';
-  $('inv').textContent = inv ? 'Geïnvesteerd ' + eur(inv) : '';
+  $('inv').textContent = inv ? eur(inv) : '';
   const key = a => { const c = calc(a); return c.v ?? c.inv; };
   const sorted = L.slice().sort((a, b) => key(b) - key(a)), sm = S.sort || 'v', mm = x => x == null ? -Infinity : x;
   const listed = sm === 'n' ? L.slice().sort((a, b) => a.name.localeCompare(b.name, 'nl')) : sm === 'p' ? L.slice().sort((a, b) => mm(calc(b).pl) - mm(calc(a).pl)) : sm === 'r' ? L.slice().sort((a, b) => mm(calc(b).pct) - mm(calc(a).pct)) : sorted;
@@ -103,7 +106,8 @@ function render(keep) {
   $('bar').innerHTML = pos.map(a => `<i style="flex:${key(a)};background:${acol(a)}" title="${esc(a.name)} ${pcs(key(a) / v * 100)}"></i>`).join('');
   const top = pos.length > 4 ? pos.slice(0, 3) : pos, rest = pos.slice(top.length).reduce((s, a) => s + key(a), 0);
   $('lgd').hidden = $('bar').hidden;
-  $('lgd').innerHTML = top.map(a => `<span><i style="background:${acol(a)}"></i>${esc(a.name)} ${pcs(key(a) / v * 100)}</span>`).join('') + (rest > 0 ? `<span><i style="background:var(--mute);opacity:.5"></i>Overig ${pcs(rest / v * 100)}</span>` : '');
+  const lab = a => a.kind === 'crypto' ? a.sym : (SHORT[a.sym] || a.name);
+  $('lgd').innerHTML = top.map(a => `<span title="${esc(a.name)}"><i style="background:${acol(a)}"></i>${esc(lab(a))} ${pcs(key(a) / v * 100)}</span>`).join('') + (rest > 0 ? `<span><i style="background:var(--mute);opacity:.5"></i>Overig ${pcs(rest / v * 100)}</span>` : '');
 
   L.forEach(colorize);
   $('list').innerHTML = L.length ? listed.map(a => {
@@ -120,26 +124,39 @@ const toast = (msg, fn) => { clearTimeout(tt); undo = fn; $('tmsg').textContent 
 const open = (html, v) => { $('card').innerHTML = html; $('card').dataset.v = v; $('sh').hidden = false; };
 const close = () => { $('sh').hidden = true; cur = null; ed = null; };
 
+const CHV = SV('<path d="M9 6l6 6-6 6"/>'), BACK = SV('<path d="M15 6l-6 6 6 6"/>');
+
+/* scherm 1: overzicht van één asset */
 function detail(id, keep) {
   const a = S.assets.find(x => x.id === id); if (!a) return close();
-  cur = id; const c = calc(a), st = $('card').scrollTop;
-  const eb = ed && a.buys.find(b => b.id === ed); if (!eb) ed = null;
-  const buys = a.buys.slice().sort((x, y) => x.d < y.d ? 1 : -1).map(b => `<div class="buy ${b.id === ed ? 'ed' : ''}" data-edit="${b.id}"><span class="bd">${fdate(b.d)}</span><span class="bv">${eur(b.eur)}${a.kind === 'manual' ? '' : ' @ ' + epx(b.eur / b.u)}</span><button data-del="${b.id}" aria-label="Verwijderen">✕</button></div>`).join('');
+  cur = id; ed = null; const c = calc(a), st = $('card').scrollTop, man = a.kind === 'manual';
+  const sorted = a.buys.slice().sort((x, y) => x.d < y.d ? 1 : -1), shown = more ? sorted : sorted.slice(0, 5);
+  const buys = shown.map(b => `<div class="bi" data-edit="${b.id}"><span class="bi-d">${fdate(b.d)}</span><span class="bi-v">${eur(b.eur)}${man ? '' : ' @ ' + epx(b.eur / b.u)}</span>${CHV}</div>`).join('');
   open(`<div class="ch"><div class="hl">${logo(a)}<div><h2>${esc(a.name)}</h2><span class="sub">${esc(disp(a))}</span></div></div><button class="ib" data-x="close" aria-label="Sluiten">✕</button></div>
   <div class="big">${c.v == null ? '–' : eur(c.v)}</div>
   <div class="pl">${c.pl == null ? '<span class="mut">Nog geen koers</span>' : ret(c.pl, c.pct || 0)}</div>
-  <div class="grid"><div><small>Geïnvesteerd</small><b>${eur(c.inv)}</b></div><div><small>Aantal</small><b>${un(c.u)}</b></div>
-  <div><small>Gem. aankoopprijs</small><b>${c.u ? epx(c.avg) : '–'}</b></div><div><small>Huidige koers</small><b>${a.px > 0 ? epx(a.px) : '–'}</b></div></div>
-  ${a.kind === 'manual' ? `<form data-form="px"><label>Huidige koers per stuk (€)<input name="px" inputmode="decimal" value="${a.px ?? ''}" placeholder="1"></label><button class="btn ghost" style="margin-top:10px">Koers opslaan</button></form>` : ''}
-  <h3>Aankopen</h3>${buys ? '<p class="hint" style="margin:0 0 4px">Tik op een aankoop om te bewerken.</p>' + buys : '<p class="hint">Nog geen aankopen.</p>'}
-  <form data-form="buy" novalidate><h3>${eb ? 'Aankoop bewerken' : 'Aankoop toevoegen'}</h3>
+  <div class="kv"><div><small>Geïnvesteerd</small><b>${eur(c.inv)}</b></div><div><small>Aantal</small><b>${un(c.u)}</b></div>
+  ${man ? '' : `<div><small>Gem. aankoopprijs</small><b>${c.u ? epx(c.avg) : '–'}</b></div><div><small>Huidige koers</small><b>${a.px > 0 ? epx(a.px) : '–'}</b></div>`}</div>
+  ${man ? `<form data-form="px"><label>Huidige koers per stuk (€)<input name="px" inputmode="decimal" value="${a.px ?? ''}" placeholder="1"></label><button class="btn ghost" style="margin-top:10px">Koers opslaan</button></form>` : ''}
+  <div class="sec"><h3>Aankopen${sorted.length ? ' <span class="cnt">' + sorted.length + '</span>' : ''}</h3><button class="lnk acc" data-x="addbuy">+ Toevoegen</button></div>
+  ${buys || '<p class="hint">Nog geen aankopen.</p>'}
+  ${!more && sorted.length > 5 ? `<button class="lnk" data-x="more">Alle ${sorted.length} aankopen tonen</button>` : ''}
+  <button class="lnk dl" data-x="rm">Asset verwijderen</button>`, 'detail');
+  $('card').scrollTop = keep ? st : 0;
+}
+
+/* scherm 2: aankoop toevoegen of bewerken */
+function buyScreen(id, bid) {
+  const a = S.assets.find(x => x.id === id); if (!a) return close();
+  cur = id; ed = bid || null; const eb = ed && a.buys.find(b => b.id === ed); if (!eb) ed = null;
+  open(`<div class="ch"><div class="hl"><button class="ib" data-x="back" aria-label="Terug">${BACK}</button><div><h2>${eb ? 'Aankoop bewerken' : 'Aankoop toevoegen'}</h2><span class="sub">${esc(a.name)}</span></div></div><button class="ib" data-x="close" aria-label="Sluiten">✕</button></div>
+  <form data-form="buy" novalidate>
     <label>Datum<input type="date" name="d" value="${eb ? eb.d : today()}" max="${today()}" required></label>
     <div class="two"><label>Bedrag (€)<input name="eur" inputmode="decimal" value="${eb ? eb.eur : ''}" required></label><label>Koers bij aankoop (€)<input name="p" inputmode="decimal" value="${eb ? +(eb.eur / eb.u).toPrecision(10) : a.px > 0 ? +a.px.toPrecision(6) : ''}" required></label></div>
     <p class="hint">${a.kind === 'manual' ? 'Bij sparen: koers 1.' : 'Het aantal wordt berekend uit bedrag en koers.'}</p>
-    <button class="btn">${eb ? 'Opslaan' : 'Toevoegen'}</button></form>${eb ? '<button class="btn ghost" data-x="cancel">Annuleren</button>' : ''}
-  <button class="btn del" data-x="rm">Asset verwijderen</button>`, 'detail');
-  if (keep) $('card').scrollTop = st;
-  if (eb) document.querySelector('[data-form=buy]').scrollIntoView({ block: 'center' });
+    <button class="btn">${eb ? 'Opslaan' : 'Toevoegen'}</button></form>
+  ${eb ? `<button class="lnk dl" data-del="${eb.id}">Aankoop verwijderen</button>` : ''}`, 'buy');
+  $('card').scrollTop = 0;
 }
 
 function addForm() {
@@ -171,14 +188,16 @@ document.addEventListener('click', e => {
   if (t === $('sh')) return close();
   const sb = t.closest('form .btn'); if (sb) { e.preventDefault(); return submitForm(sb.closest('form')); }
   const v = t.closest('[data-sv]'); if (v) { S.view = v.dataset.sv; save(); return render(); }
-  const row = t.closest('.row'); if (row) { ed = null; return detail(row.dataset.id); }
+  const row = t.closest('.row'); if (row) { ed = null; more = false; return detail(row.dataset.id); }
   const del = t.closest('[data-del]');
-  if (del) { const a = S.assets.find(x => x.id === cur), b = a.buys.find(x => x.id === del.dataset.del); a.buys = a.buys.filter(x => x !== b); if (ed === b.id) ed = null; save(); render(); return toast('Aankoop verwijderd', () => { a.buys.push(b); save(); render(); }); }
-  const eb = t.closest('[data-edit]'); if (eb) { ed = eb.dataset.edit; return detail(cur); }
+  if (del) { const a = S.assets.find(x => x.id === cur), b = a.buys.find(x => x.id === del.dataset.del); a.buys = a.buys.filter(x => x !== b); ed = null; save(); render(); detail(cur); return toast('Aankoop verwijderd', () => { a.buys.push(b); save(); render(); }); }
+  const eb = t.closest('[data-edit]'); if (eb) return buyScreen(cur, eb.dataset.edit);
   const x = t.closest('[data-x]'); if (!x) return;
   const k = x.dataset.x;
   if (k === 'close') close();
-  if (k === 'cancel') { ed = null; detail(cur); }
+  if (k === 'back') { ed = null; detail(cur, true); }
+  if (k === 'addbuy') buyScreen(cur);
+  if (k === 'more') { more = true; detail(cur, true); }
   if (k === 'rm') { const a = S.assets.find(x => x.id === cur); S.assets = S.assets.filter(x => x.id !== cur); save(); close(); render(); toast(a.name + ' verwijderd', () => { S.assets.push(a); save(); render(); refresh(); }); }
   if (k === 'undo') { const f = undo; hideToast(); f && f(); }
   if (k === 'import') $('file').click();
@@ -216,7 +235,7 @@ function submitForm(f) {
   if (k === 'buy') {
     const a = S.assets.find(x => x.id === cur), eu = val(d.eur), p = val(d.p);
     if (!(eu > 0 && p > 0)) return say(eu > 0 ? 'Vul de koers van je aankoop in.' : 'Vul een bedrag in.');
-    const eb = ed && a.buys.find(b => b.id === ed); if (eb) Object.assign(eb, { d: d.d, eur: eu, u: eu / p }); else a.buys.push({ id: uid(), d: d.d, eur: eu, u: eu / p }); ed = null; save(); render();
+    const eb = ed && a.buys.find(b => b.id === ed); if (eb) Object.assign(eb, { d: d.d, eur: eu, u: eu / p }); else a.buys.push({ id: uid(), d: d.d, eur: eu, u: eu / p }); ed = null; save(); render(); detail(cur);
   }
   if (k === 'px') { const p = val(d.px); if (!(p > 0)) return; S.assets.find(x => x.id === cur).px = p; save(); render(); }
 }
@@ -224,7 +243,7 @@ document.addEventListener('submit', e => { e.preventDefault(); submitForm(e.targ
 
 $('file').onchange = e => {
   const r = new FileReader(); r.onload = () => {
-    try { const j = JSON.parse(r.result); if (!Array.isArray(j.assets)) throw 0; if (confirm('Je huidige gegevens vervangen door deze back-up?')) { S = j; save(); close(); render(); refresh(); } }
+    try { const j = JSON.parse(r.result); if (!Array.isArray(j.assets)) throw 0; if (confirm('Je huidige gegevens vervangen door deze back-up?')) { S = j; migrate(); save(); close(); render(); refresh(); } }
     catch (x) { alert('Dit bestand is geen geldige back-up.'); }
   }; r.readAsText(e.target.files[0]); e.target.value = '';
 };
