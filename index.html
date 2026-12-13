@@ -41,34 +41,32 @@
 </style>
 </head>
 <body>
-<div class="w">
-  <div class="hd"><span id="sync"></span><span class="ic"><button class="ib" id="ey"></button><button class="ib" id="rf" aria-label="Vernieuwen"></button><button class="ib" id="mn" aria-label="Menu"></button></span></div>
-  <div class="hero"><small>Totale waarde</small><div class="big" id="tot">€ 0,00</div><div class="stats" id="stats"><div class="st"><small>Geïnvesteerd</small><b id="inv"></b></div><div class="st"><small>Resultaat</small><div class="pl" id="pl"></div></div></div></div>
-  <div class="bar" id="bar" hidden></div>
-  <div class="lgd" id="lgd" hidden></div>
-  <div class="lh" id="lh" hidden><div class="srt"><button class="sbtn" id="sbtn" aria-haspopup="listbox" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span id="slab">Waarde</span><svg class="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="smenu" id="smenu" role="listbox" hidden></div></div><span class="seg"><button class="chip" data-sv="u">Aantal</button><button class="chip" data-sv="i">Geïnvesteerd</button></span></div>
-  <div id="list"></div>
-</div>
-<button class="fab" id="add" aria-label="Asset toevoegen">+</button>
-<div class="sh" id="sh" hidden><div class="card" id="card"></div></div>
-<div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button data-x="undo">Ongedaan maken</button></div>
-<input type="file" id="file" accept="application/json" hidden>
-
-<script src="js/data.js"></script>
-<script src="js/prices.js"></script>
-<script src="js/app.js"></script>
-<script>
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-</script>
-</body>
-<div class="lock" id="lock"></div>
+  <div class="lock" id="lock"></div>
 <script>
 (function(){
-  var CODE='1234';          // <- kies hier je vaste code (alleen cijfers)
+  var CODE='1234';          // <- jouw vaste code (alleen cijfers)
   var AWAY=30000;           // opnieuw vergrendelen na 30 s weg
   var LEN=CODE.length;
   var root=document.documentElement;
   var el=document.getElementById('lock'), buf='', fails=0, until=0, away=0;
+
+  var st=document.createElement('style');
+  st.textContent=
+  '.lock{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100;background:var(--bg,#fff);color:var(--text,#111827);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom)}'+
+  '.lock[hidden]{display:none}'+
+  'html.locked .w,html.locked .fab,html.locked .sh,html.locked .toast{visibility:hidden}'+
+  '.lock h1{font-size:20px;font-weight:500;margin:0 0 6px}'+
+  '.lock p{color:var(--mute,#6b7280);font-size:14px;margin:0 0 28px;min-height:20px;text-align:center}'+
+  '.lock .dots{display:flex;gap:16px;margin-bottom:36px}'+
+  '.lock .dots i{display:block;width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor}'+
+  '.lock .dots i.f{background:currentColor}'+
+  '.lock .dots.err{animation:pfshake .35s}'+
+  '@keyframes pfshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}'+
+  '.lock .pad{display:grid;grid-template-columns:repeat(3,72px);gap:16px}'+
+  '.lock .pad button{height:72px;width:72px;border-radius:50%;border:0;background:var(--card,#f6f7f9);color:inherit;font:inherit;font-size:26px;cursor:pointer;padding:0}'+
+  '.lock .pad button:active{background:var(--line,#e5e7eb)}'+
+  '.lock .pad .e{visibility:hidden}';
+  document.head.appendChild(st);
 
   root.classList.add('locked');
   el.innerHTML='<h1>Portfolio vergrendeld</h1><p id="lm">Voer je code in</p><div class="dots" id="ld"></div><div class="pad" id="lp"></div>';
@@ -84,7 +82,6 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 
   function draw(){Array.prototype.forEach.call(ld.children,function(d,i){d.className=i<buf.length?'f':''})}
   function shake(msg){ld.classList.remove('err');void ld.offsetWidth;ld.classList.add('err');lm.textContent=msg;buf='';draw()}
-
   function lock(){buf='';lm.textContent='Voer je code in';draw();root.classList.add('locked');el.hidden=false}
   function unlock(){buf='';draw();el.hidden=true;root.classList.remove('locked')}
 
@@ -107,4 +104,24 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   });
 })();
 </script>
+<div class="w">
+  <div class="hd"><span id="sync"></span><span class="ic"><button class="ib" id="ey"></button><button class="ib" id="rf" aria-label="Vernieuwen"></button><button class="ib" id="mn" aria-label="Menu"></button></span></div>
+  <div class="hero"><small>Totale waarde</small><div class="big" id="tot">€ 0,00</div><div class="stats" id="stats"><div class="st"><small>Geïnvesteerd</small><b id="inv"></b></div><div class="st"><small>Resultaat</small><div class="pl" id="pl"></div></div></div></div>
+  <div class="bar" id="bar" hidden></div>
+  <div class="lgd" id="lgd" hidden></div>
+  <div class="lh" id="lh" hidden><div class="srt"><button class="sbtn" id="sbtn" aria-haspopup="listbox" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span id="slab">Waarde</span><svg class="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="smenu" id="smenu" role="listbox" hidden></div></div><span class="seg"><button class="chip" data-sv="u">Aantal</button><button class="chip" data-sv="i">Geïnvesteerd</button></span></div>
+  <div id="list"></div>
+</div>
+<button class="fab" id="add" aria-label="Asset toevoegen">+</button>
+<div class="sh" id="sh" hidden><div class="card" id="card"></div></div>
+<div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button data-x="undo">Ongedaan maken</button></div>
+<input type="file" id="file" accept="application/json" hidden>
+
+<script src="js/data.js"></script>
+<script src="js/prices.js"></script>
+<script src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
 </html>
