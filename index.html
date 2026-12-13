@@ -64,76 +64,47 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 <div class="lock" id="lock"></div>
 <script>
 (function(){
-  var KEY='pf_lock', LEN=4, AWAY=30000;
-  var el=document.getElementById('lock'), buf='', first='', mode='', fails=0, until=0, away=0, busy=false;
-  var stored=function(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+  var CODE='1234';          // <- kies hier je vaste code (alleen cijfers)
+  var AWAY=30000;           // opnieuw vergrendelen na 30 s weg
+  var LEN=CODE.length;
+  var root=document.documentElement;
+  var el=document.getElementById('lock'), buf='', fails=0, until=0, away=0;
 
-  async function sha(t){
-    var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));
-    return Array.from(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0')}).join('');
-  }
-
-  el.innerHTML='<h1 id="lt"></h1><p id="lm"></p><div class="dots" id="ld"></div><div class="pad" id="lp"></div>';
-  var lt=el.querySelector('#lt'), lm=el.querySelector('#lm'), ld=el.querySelector('#ld'), lp=el.querySelector('#lp');
+  root.classList.add('locked');
+  el.innerHTML='<h1>Portfolio vergrendeld</h1><p id="lm">Voer je code in</p><div class="dots" id="ld"></div><div class="pad" id="lp"></div>';
+  var lm=el.querySelector('#lm'), ld=el.querySelector('#ld'), lp=el.querySelector('#lp');
   for(var i=0;i<LEN;i++) ld.appendChild(document.createElement('i'));
   '123456789'.split('').concat(['','0','⌫']).forEach(function(k){
     var b=document.createElement('button');
     b.type='button'; b.textContent=k;
     if(!k) b.className='e'; else b.setAttribute('aria-label',k==='⌫'?'Wissen':k);
-    b.onclick=function(){k==='⌫'?(buf=buf.slice(0,-1),draw()):press(k)};
+    b.onclick=function(){ if(k==='⌫'){buf=buf.slice(0,-1);draw()} else press(k) };
     lp.appendChild(b);
   });
 
   function draw(){Array.prototype.forEach.call(ld.children,function(d,i){d.className=i<buf.length?'f':''})}
-  function text(t,m){lt.textContent=t;lm.textContent=m||''}
   function shake(msg){ld.classList.remove('err');void ld.offsetWidth;ld.classList.add('err');lm.textContent=msg;buf='';draw()}
 
-  function lock(){
-    buf='';first='';
-    mode=stored()?'unlock':'new';
-    text(mode==='new'?'Kies een code':'Portfolio vergrendeld', mode==='new'?LEN+' cijfers':'Voer je code in');
-    draw(); el.hidden=false;
-  }
+  function lock(){buf='';lm.textContent='Voer je code in';draw();root.classList.add('locked');el.hidden=false}
+  function unlock(){buf='';draw();el.hidden=true;root.classList.remove('locked')}
 
   function press(d){
-    if(busy||buf.length>=LEN) return;
-    if(Date.now()<until){lm.textContent='Probeer later opnieuw';return}
+    if(Date.now()<until){lm.textContent='Even wachten…';return}
+    if(buf.length>=LEN) return;
     buf+=d; draw();
-    if(buf.length===LEN){busy=true;setTimeout(done,120)}
+    if(buf.length===LEN) setTimeout(check,120);
   }
-
-  async function done(){
-    try{
-      if(mode==='unlock'){
-        var s=stored();
-        if(await sha(s.s+buf)===s.h){fails=0;el.hidden=true;buf='';draw()}
-        else{
-          fails++;
-          if(fails>=5){until=Date.now()+30000;fails=0;shake('Te veel pogingen, wacht 30 seconden')}
-          else shake('Verkeerde code')
-        }
-      }else if(mode==='new'){
-        first=buf;buf='';mode='confirm';draw();text('Bevestig je code','Voer dezelfde code nog eens in');
-      }else{
-        if(buf===first){
-          var salt=Array.from(crypto.getRandomValues(new Uint8Array(8)),function(x){return x.toString(16)}).join('');
-          localStorage.setItem(KEY,JSON.stringify({s:salt,h:await sha(salt+buf)}));
-          el.hidden=true;buf='';draw();
-        }else{mode='new';first='';text('Kies een code','Codes kwamen niet overeen');shake('Codes kwamen niet overeen')}
-      }
-    }finally{busy=false}
+  function check(){
+    if(buf===CODE){fails=0;unlock();return}
+    fails++;
+    if(fails>=5){fails=0;until=Date.now()+30000;shake('Te veel pogingen, wacht 30 seconden')}
+    else shake('Verkeerde code');
   }
 
   document.addEventListener('visibilitychange',function(){
     if(document.hidden) away=Date.now();
     else if(away&&Date.now()-away>AWAY) lock();
   });
-
-  window.pfLock={
-    lock:lock,
-    change:function(){localStorage.removeItem(KEY);lock()}
-  };
-  lock();
 })();
 </script>
 </html>
