@@ -5,7 +5,7 @@
    Strategie: meteen uit de cache tonen, en op de achtergrond verversen.
    Wijzigingen zie je dus bij de volgende keer openen.
    Grote omslag nodig? Verhoog VERSION. */
-const VERSION = 'portfolio-v2';
+const VERSION = 'portfolio-v10';
 const SHELL = [
   './', 'index.html', 'css/style.css',
   'js/data.js', 'js/prices.js', 'js/app.js',
@@ -26,15 +26,13 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  const r = e.request;
+  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
   e.respondWith(
-    caches.open(VERSION).then(async cache => {
-      const hit = await cache.match(req, { ignoreSearch: true });
-      const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; });
-      if (hit) { net.catch(() => {}); return hit; }
-      try { return await net; }
-      catch (err) { return req.mode === 'navigate' ? cache.match('index.html') : Response.error(); }
-    })
+    fetch(r).then(res => {
+      const copy = res.clone();
+      caches.open('pf-runtime').then(c => c.put(r, copy));
+      return res;
+    }).catch(() => caches.match(r))
   );
 });
