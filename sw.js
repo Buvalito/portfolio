@@ -5,7 +5,7 @@
    Strategie: meteen uit de cache tonen, en op de achtergrond verversen.
    Wijzigingen zie je dus bij de volgende keer openen.
    Grote omslag nodig? Verhoog VERSION. */
-const VERSION = 'portfolio-v1';
+const VERSION = 'portfolio-v2';
 const SHELL = [
   './', 'index.html', 'css/style.css',
   'js/data.js', 'js/prices.js', 'js/app.js',
