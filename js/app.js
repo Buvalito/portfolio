@@ -131,7 +131,7 @@ function detail(id, keep) {
   const a = S.assets.find(x => x.id === id); if (!a) return close();
   cur = id; ed = null; const c = calc(a), st = $('card').scrollTop, man = a.kind === 'manual';
   const sorted = a.buys.slice().sort((x, y) => x.d < y.d ? 1 : -1), shown = more ? sorted : sorted.slice(0, 5);
-  const buys = shown.map(b => `<div class="bi" data-edit="${b.id}"><span class="bi-d">${fdate(b.d)}</span><span class="bi-v">${eur(b.eur)}${man ? '' : ' @ ' + epx(b.eur / b.u)}</span>${CHV}</div>`).join('');
+  const buys = shown.map(b => `<div class="bi" data-edit="${b.id}"><span class="bi-d">${fdate(b.d)}</span><span class="bi-v">${eur(b.eur)}${man ? '' : ' @ ' + epx((b.eur - (b.fee || 0)) / b.u)}</span>${CHV}</div>`).join('');
   open(`<div class="ch"><div class="hl">${logo(a)}<div><h2>${esc(a.name)}</h2><span class="sub">${esc(disp(a))}</span></div></div><button class="ib" data-x="close" aria-label="Sluiten">✕</button></div>
   <div class="big">${c.v == null ? '–' : eur(c.v)}</div>
   <div class="pl">${c.pl == null ? '<span class="mut">Nog geen koers</span>' : ret(c.pl, c.pct || 0)}</div>
@@ -152,8 +152,9 @@ function buyScreen(id, bid) {
   open(`<div class="ch"><div class="hl"><button class="ib" data-x="back" aria-label="Terug">${BACK}</button><div><h2>${eb ? 'Aankoop bewerken' : 'Aankoop toevoegen'}</h2><span class="sub">${esc(a.name)}</span></div></div><button class="ib" data-x="close" aria-label="Sluiten">✕</button></div>
   <form data-form="buy" novalidate>
     <label>Datum<input type="date" name="d" value="${eb ? eb.d : today()}" max="${today()}" required></label>
-    <div class="two"><label>Bedrag (€)<input name="eur" inputmode="decimal" value="${eb ? eb.eur : ''}" required></label><label>Koers bij aankoop (€)<input name="p" inputmode="decimal" value="${eb ? +(eb.eur / eb.u).toPrecision(10) : a.px > 0 ? +a.px.toPrecision(6) : ''}" required></label></div>
-    <p class="hint">${a.kind === 'manual' ? 'Bij sparen: koers 1.' : 'Het aantal wordt berekend uit bedrag en koers.'}</p>
+    <div class="two">${a.kind === 'stock' ? `<label>Aantal<input name="q" inputmode="decimal" value="${eb ? +eb.u.toFixed(6) : ''}" required></label>` : `<label>Bedrag (€)<input name="eur" inputmode="decimal" value="${eb ? eb.eur : ''}" required></label>`}<label>Koers bij aankoop (€)<input name="p" inputmode="decimal" value="${eb ? +((eb.eur - (eb.fee || 0)) / eb.u).toPrecision(10) : a.px > 0 ? +a.px.toPrecision(6) : ''}" required></label></div>
+    ${a.kind === 'stock' ? `<label>Totaal afgeschreven (€, optioneel)<input name="tot" inputmode="decimal" value="${eb ? +eb.eur.toFixed(2) : ''}"></label>` : ''}
+    <p class="hint">${a.kind === 'manual' ? 'Bij sparen: koers 1.' : a.kind === 'stock' ? 'Vul het bedrag in zoals Saxo het afschrijft; de kosten (taks, fee) worden daaruit berekend. Leeg = geen kosten.' : 'Het aantal wordt berekend uit bedrag en koers.'}</p>
     <button class="btn">${eb ? 'Opslaan' : 'Toevoegen'}</button></form>
   ${eb ? `<button class="lnk dl" data-del="${eb.id}">Aankoop verwijderen</button>` : ''}`, 'buy');
   $('card').scrollTop = 0;
@@ -166,10 +167,10 @@ function addForm() {
     <label>Naam<input name="name" id="nm" list="nl" required><datalist id="nl">${PRE.map(p => `<option>${p[0]}</option>`).join('')}</datalist></label>
     <label>Type<select name="kind" id="kind"><option value="crypto">Crypto</option><option value="stock">ETF of aandeel</option><option value="manual">Handmatig (sparen, pensioen)</option></select></label>
     <label id="symL">Symbool<input name="sym" id="sym" placeholder="BTC" list="sl" autocapitalize="characters" spellcheck="false"><datalist id="sl">${PRE.map(p => `<option>${p[1]}</option>`).join('')}</datalist></label>
-    <div class="two"><label>Bedrag (€)<input name="eur" inputmode="decimal"></label><label>Koers bij aankoop (€)<input name="p" inputmode="decimal"></label></div>
+    <div class="two"><label id="eurL">Bedrag (€)<input name="eur" inputmode="decimal"></label><label>Koers bij aankoop (€)<input name="p" inputmode="decimal"></label></div>
     <p class="hint" id="ah">Bedrag en koers zijn optioneel; aankopen voeg je ook later toe.</p>
     <button class="btn">Toevoegen</button></form>`, 'add');
-  const sync = () => { const k = $('kind').value; $('symL').hidden = k === 'manual'; $('sym').required = k !== 'manual'; $('sym').placeholder = k === 'crypto' ? 'BTC' : 'IWDA.AS'; $('symL').firstChild.textContent = k === 'crypto' ? 'Symbool (EUR-koers)' : 'Yahoo-ticker (in EUR)'; };
+  const sync = () => { const k = $('kind').value; $('symL').hidden = k === 'manual'; $('sym').required = k !== 'manual'; $('sym').placeholder = k === 'crypto' ? 'BTC' : 'IWDA.AS'; $('symL').firstChild.textContent = k === 'crypto' ? 'Symbool (EUR-koers)' : 'Yahoo-ticker (in EUR)'; $('eurL').firstChild.textContent = k === 'stock' ? 'Aantal' : 'Bedrag (€)'; };
   $('kind').onchange = sync; sync();
   const pick = (n, s, k) => { $('nm').value = n; $('kind').value = k; sync(); $('sym').value = s; };
   $('nm').oninput = () => { const m = PRE.find(p => p[0].toLowerCase() === $('nm').value.trim().toLowerCase()); if (m) pick(...m); };
@@ -222,7 +223,7 @@ function submitForm(f) {
     if (d.kind !== 'manual' && !d.sym.trim()) return say('Vul een symbool in.');
     if ((d.eur.trim() || d.p.trim()) && !(eu0 > 0 && p0 > 0)) return say('Vul bedrag én koers in, of laat beide leeg.');
     const a = { id: uid(), name: d.name.trim(), kind: d.kind, sym: (d.sym || '').trim().toUpperCase(), buys: [], px: d.kind === 'manual' ? 1 : null };
-    const eu = val(d.eur), p = val(d.p) || (d.kind === 'manual' ? 1 : 0), buy = eu > 0 && p > 0 ? { id: uid(), d: today(), eur: eu, u: eu / p } : null;
+    const q = d.kind === 'stock', n = val(d.eur), p = val(d.p) || (d.kind === 'manual' ? 1 : 0), eu = q ? n * p : n, buy = n > 0 && p > 0 ? { id: uid(), d: today(), eur: eu, u: q ? n : eu / p } : null;
     const ex = S.assets.find(x => akey(x) === akey(a));
     if (ex) {
       if (!buy) { ed = null; return detail(ex.id); }
@@ -233,9 +234,11 @@ function submitForm(f) {
     S.assets.push(a); save(); render(); close(); refresh();
   }
   if (k === 'buy') {
-    const a = S.assets.find(x => x.id === cur), eu = val(d.eur), p = val(d.p);
-    if (!(eu > 0 && p > 0)) return say(eu > 0 ? 'Vul de koers van je aankoop in.' : 'Vul een bedrag in.');
-    const eb = ed && a.buys.find(b => b.id === ed); if (eb) Object.assign(eb, { d: d.d, eur: eu, u: eu / p }); else a.buys.push({ id: uid(), d: d.d, eur: eu, u: eu / p }); ed = null; save(); render(); detail(cur);
+    let a = S.assets.find(x => x.id === cur), q = a.kind === 'stock', n = val(q ? d.q : d.eur), p = val(d.p), tot = q ? val(d.tot) : NaN, hasTot = q && tot > 0, fee = hasTot ? tot - n * p : 0, eu = q ? (hasTot ? tot : n * p) : n, u = q ? n : n / p;
+    if (!(n > 0 && p > 0)) return say(n > 0 ? 'Vul de koers van je aankoop in.' : q ? 'Vul een aantal in.' : 'Vul een bedrag in.');
+    if (hasTot && fee < -0.005) return say('Het afgeschreven bedrag is lager dan aantal × koers. Controleer de cijfers.');
+    if (fee < 0) fee = 0;
+    const eb = ed && a.buys.find(b => b.id === ed); if (eb) Object.assign(eb, { d: d.d, eur: eu, u, fee }); else a.buys.push({ id: uid(), d: d.d, eur: eu, u, fee }); ed = null; save(); render(); detail(cur);
   }
   if (k === 'px') { const p = val(d.px); if (!(p > 0)) return; S.assets.find(x => x.id === cur).px = p; save(); render(); }
 }
