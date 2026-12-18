@@ -2,8 +2,9 @@
 /* Koersen ophalen. Geeft { p: prijs in EUR } terug; getPx(asset) is de enige functie die app.js gebruikt. */
 /* ───── koersen: crypto via Bitvavo/Coinbase, aandelen en ETF's snel via Yahoo/Stooq + cache ───── */
 
-const CACHE_KEY = 'portfolio_px_cache_v1';
+const CACHE_KEY = 'portfolio_px_cache_v2';
 const TIMEOUT_MS = 2200;
+const WORKER = 'https://koersen.oriroggemans.workers.dev'; // jouw URL
 
 const loadCache = () => {
   try {
@@ -125,10 +126,11 @@ const parseStooq = raw => {
 
 const yahooTasks = sym => {
   const path = '/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d';
+  const via = host => `${WORKER}/?url=${encodeURIComponent('https://' + host + path)}`;
   return [
-    ...proxyUrls('https://query1.finance.yahoo.com' + path),
-    ...proxyUrls('https://query2.finance.yahoo.com' + path).slice(0, 2)
-  ].map(u => fetchText(u).then(parseYahoo));
+    fetchText(via('query1.finance.yahoo.com'), 4000).then(parseYahoo),
+    fetchText(via('query2.finance.yahoo.com'), 4000).then(parseYahoo)
+  ];
 };
 
 const stooqTasks = sym => {
@@ -157,12 +159,8 @@ const getCryptoPx = sym => {
 };
 
 const getStockPx = sym => {
-  const symbols = stockCandidates(sym);
-  const tasks = [];
-  for (const s of symbols) {
-    tasks.push(...yahooTasks(s), ...stooqTasks(s));
-  }
-  return firstValid(tasks);
+  const symbols = stockCandidates(sym).slice(0, 2);
+  return firstValid(symbols.flatMap(yahooTasks));
 };
 
 const getPx = async asset => {
