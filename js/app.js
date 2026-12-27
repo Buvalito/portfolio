@@ -115,6 +115,7 @@ function render(keep) {
     return `<div class="row" data-id="${a.id}">${logo(a)}<div class="m"><b>${esc(a.name)}</b><small>${esc(S.view === 'i' ? eur(c.inv) : a.kind === 'manual' ? 'Handmatig' : un(c.u) + ' ' + disp(a))}</small></div>
     <div class="r"><b>${c.v == null ? '–' : eur(c.v)}</b><small class="${x == null ? '' : cls(x)}">${x == null ? (c.pl == null ? 'geen koers' : '–') : sg(x) + '<span class="pill">' + pc(xp || 0) + '</span>'}</small></div></div>`;
   }).join('') : '<div class="empty">Nog geen assets.<br>Tik op + om je eerste toe te voegen.</div>';
+  renderTabs();
   if (!keep && cur && !$('sh').hidden && $('card').dataset.v === 'detail') detail(cur, true);
 }
 
@@ -136,6 +137,7 @@ function detail(id, keep) {
   <div class="big">${c.v == null ? '–' : eur(c.v)}</div>
   <div class="pl">${c.pl == null ? '<span class="mut">Nog geen koers</span>' : ret(c.pl, c.pct || 0)}</div>
   <div class="kv"><div><small>Geïnvesteerd</small><b>${eur(c.inv)}</b></div><div><small>Aantal</small><b>${un(c.u)}</b></div>
+  ${(af => af > 0 ? `<div><small>Betaalde AutoInvest-fee</small><b>${eur(af)}</b></div>` : '')(a.buys.reduce((s, b) => s + (b.af || 0), 0))}
   ${man ? '' : `<div><small>Gem. aankoopprijs</small><b>${c.u ? epx(c.avg) : '–'}</b></div><div><small>Huidige koers</small><b>${a.px > 0 ? epx(a.px) : '–'}</b></div>`}</div>
   ${man ? `<form data-form="px"><label>Huidige koers per stuk (€)<input name="px" inputmode="decimal" value="${a.px ?? ''}" placeholder="1"></label><button class="btn ghost" style="margin-top:10px">Koers opslaan</button></form>` : ''}
   <div class="sec"><h3>Aankopen${sorted.length ? ' <span class="cnt">' + sorted.length + '</span>' : ''}</h3><button class="lnk acc" data-x="addbuy">+ Toevoegen</button></div>
@@ -153,8 +155,8 @@ function buyScreen(id, bid) {
   <form data-form="buy" novalidate>
     <label>Datum<input type="date" name="d" value="${eb ? eb.d : today()}" max="${today()}" required></label>
     <div class="two">${a.kind === 'stock' ? `<label>Aantal<input name="q" inputmode="decimal" value="${eb ? +eb.u.toFixed(6) : ''}" required></label>` : `<label>Bedrag (€)<input name="eur" inputmode="decimal" value="${eb ? eb.eur : ''}" required></label>`}<label>Koers bij aankoop (€)<input name="p" inputmode="decimal" value="${eb ? +((eb.eur - (eb.fee || 0)) / eb.u).toPrecision(10) : a.px > 0 ? +a.px.toPrecision(6) : ''}" required></label></div>
-    ${a.kind === 'stock' ? `<label>Totaal afgeschreven (€, optioneel)<input name="tot" inputmode="decimal" value="${eb ? +eb.eur.toFixed(2) : ''}"></label>` : ''}
-    <p class="hint">${a.kind === 'manual' ? 'Bij sparen: koers 1.' : a.kind === 'stock' ? 'Vul het bedrag in zoals Saxo het afschrijft; de kosten (taks, fee) worden daaruit berekend. Leeg = geen kosten.' : 'Het aantal wordt berekend uit bedrag en koers.'}</p>
+    ${a.kind === 'stock' ? `<label>Totaal afgeschreven (€, optioneel)<input name="tot" inputmode="decimal" value="${eb ? +(eb.eur - (eb.af || 0)).toFixed(2) : ''}"></label><label>AutoInvest-fee (€)<input name="af" inputmode="decimal" value="${eb ? (eb.af || '') : 2}"></label>` : ''}
+    <p class="hint">${a.kind === 'manual' ? 'Bij sparen: koers 1.' : a.kind === 'stock' ? 'Totaal afgeschreven = het bedrag van de transactie bij Saxo (incl. beurstaks). De AutoInvest-fee komt daar los bovenop. Leeg = geen kosten.' : 'Het aantal wordt berekend uit bedrag en koers.'}</p>
     <button class="btn">${eb ? 'Opslaan' : 'Toevoegen'}</button></form>
   ${eb ? `<button class="lnk dl" data-del="${eb.id}">Aankoop verwijderen</button>` : ''}`, 'buy');
   $('card').scrollTop = 0;
@@ -189,7 +191,7 @@ document.addEventListener('click', e => {
   if (t === $('sh')) return close();
   const sb = t.closest('form .btn'); if (sb) { e.preventDefault(); return submitForm(sb.closest('form')); }
   const v = t.closest('[data-sv]'); if (v) { S.view = v.dataset.sv; save(); return render(); }
-  const row = t.closest('.row'); if (row) { ed = null; more = false; return detail(row.dataset.id); }
+  const row = t.closest('.row[data-id]'); if (row) { ed = null; more = false; return detail(row.dataset.id); }
   const del = t.closest('[data-del]');
   if (del) { const a = S.assets.find(x => x.id === cur), b = a.buys.find(x => x.id === del.dataset.del); a.buys = a.buys.filter(x => x !== b); ed = null; save(); render(); detail(cur); return toast('Aankoop verwijderd', () => { a.buys.push(b); save(); render(); }); }
   const eb = t.closest('[data-edit]'); if (eb) return buyScreen(cur, eb.dataset.edit);
@@ -204,7 +206,7 @@ document.addEventListener('click', e => {
   if (k === 'import') $('file').click();
   if (k === 'export') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' })); a.download = 'portfolio-' + today() + '.json'; a.click(); }
 });
-$('add').onclick = addForm; $('mn').onclick = menu;
+$('add').onclick = () => S.tab === 's' ? potForm() : addForm(); $('mn').onclick = menu;
 $('rf').onclick = () => refresh(true);
 $('rf').innerHTML = SV('<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>');
 $('mn').innerHTML = SV('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>');
@@ -217,6 +219,7 @@ $('ey').onclick = () => { S.hide = !S.hide; save(); render(); };
 function submitForm(f) {
   const k = f.dataset.form, d = Object.fromEntries(new FormData(f));
   const say = t => { let m = f.querySelector('.msg'); if (!m) { m = document.createElement('p'); m.className = 'hint msg'; m.style.color = 'var(--down)'; f.querySelector('.btn').before(m); } m.textContent = t; };
+  if (k === 'pot' || k === 'potmove') return potSubmit(k, d, say);
   if (k === 'asset') {
     const eu0 = val(d.eur), p0 = val(d.p) || (d.kind === 'manual' ? 1 : 0);
     if (!d.name.trim()) return say('Vul een naam in.');
@@ -238,7 +241,8 @@ function submitForm(f) {
     if (!(n > 0 && p > 0)) return say(n > 0 ? 'Vul de koers van je aankoop in.' : q ? 'Vul een aantal in.' : 'Vul een bedrag in.');
     if (hasTot && fee < -0.005) return say('Het afgeschreven bedrag is lager dan aantal × koers. Controleer de cijfers.');
     if (fee < 0) fee = 0;
-    const eb = ed && a.buys.find(b => b.id === ed); if (eb) Object.assign(eb, { d: d.d, eur: eu, u, fee }); else a.buys.push({ id: uid(), d: d.d, eur: eu, u, fee }); ed = null; save(); render(); detail(cur);
+    const af = q ? Math.max(val(d.af) || 0, 0) : 0; fee += af; eu += af;
+    const eb = ed && a.buys.find(b => b.id === ed); if (eb) Object.assign(eb, { d: d.d, eur: eu, u, fee, af }); else a.buys.push({ id: uid(), d: d.d, eur: eu, u, fee, af }); ed = null; save(); render(); detail(cur);
   }
   if (k === 'px') { const p = val(d.px); if (!(p > 0)) return; S.assets.find(x => x.id === cur).px = p; save(); render(); }
 }
@@ -246,11 +250,107 @@ document.addEventListener('submit', e => { e.preventDefault(); submitForm(e.targ
 
 $('file').onchange = e => {
   const r = new FileReader(); r.onload = () => {
-    try { const j = JSON.parse(r.result); if (!Array.isArray(j.assets)) throw 0; if (confirm('Je huidige gegevens vervangen door deze back-up?')) { S = j; migrate(); save(); close(); render(); refresh(); } }
+    try { const j = JSON.parse(r.result); if (!Array.isArray(j.assets)) throw 0; if (confirm('Je huidige gegevens vervangen door deze back-up?')) { S = j; migrate(); mergePots(); close(); render(); refresh(); } }
     catch (x) { alert('Dit bestand is geen geldige back-up.'); }
   }; r.readAsText(e.target.files[0]); e.target.value = '';
 };
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(refresh, 60000);
-lbl(); render(); refresh();
+/* ───── spaargeld ───── */
+const PIDEE = ['Buffer', 'Eigen inbreng huis', 'Reisspaarpot'];
+const PKLEUR = ['#4285f4', '#f4a62a', '#0f9d58', '#9b59d0', '#e8605a', '#14a7b8'];
+const bedrag = v => { v = String(v || '').trim().replace(/[\s€]/g, ''); return val(/^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v); };
+const pkey = n => String(n).trim().toLowerCase();
+/* dubbele potten van vroeger samenvoegen */
+function mergePots() { const seen = {}; S.pots = (S.pots || []).filter(p => { const f = seen[pkey(p.name)]; if (!f) { seen[pkey(p.name)] = p; return true; } f.moves.push(...p.moves); return false; }); save(); }
+const saldo = p => p.moves.reduce((s, m) => s + m.eur, 0);
+const verschil = p => { const m = p.moves.slice().sort((a, b) => a.d.localeCompare(b.d)); if (m.length < 2) return '<small>Nog geen wijziging</small>'; const x = m[m.length - 1].eur; return `<small class="${cls(x)}">${sg(x)}</small>`; };
+const pots = () => S.pots || (S.pots = []);
+const getPot = () => pots().find(p => p.id === cur);
+const kop = (titel, sub) => `<div class="ch"><div><h2>${titel}</h2>${sub ? `<span class="sub">${sub}</span>` : ''}</div><button class="ib" data-x="close" aria-label="Sluiten">✕</button></div>`;
+
+function renderTabs() {
+  const s = S.tab === 's';
+  $('scr-b').hidden = s; $('scr-s').hidden = !s; $('rf').hidden = s; $('sync').hidden = s;
+  if (!$('ssync')) $('sync').insertAdjacentHTML('afterend', '<span id="ssync"></span>');
+  const laatst = pots().flatMap(p => p.moves).filter(m => m.eur > 0).reduce((d, m) => m.d > d ? m.d : d, '');
+  $('ssync').hidden = !s; $('ssync').textContent = laatst ? 'Laatst toegevoegd ' + fdate(laatst) : '';
+  $('add').setAttribute('aria-label', s ? 'Spaarpot toevoegen' : 'Asset toevoegen');
+  document.querySelectorAll('[data-tab]').forEach(b => { const on = (b.dataset.tab === 's') === s; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  const L = pots().slice().sort((a, b) => saldo(b) - saldo(a)), tot = L.reduce((t, p) => t + saldo(p), 0);
+  L.forEach(p => { if (!p.c) { p.c = PKLEUR.find(c => !pots().some(x => x.c === c)) || PKLEUR[pots().indexOf(p) % PKLEUR.length]; save(); } });
+  const pcs = x => x > 0 && x < 1 ? '<1%' : nf({ maximumFractionDigits: 0 }).format(x) + '%';
+  const pos = L.filter(p => saldo(p) > 0), top = pos.length > 4 ? pos.slice(0, 3) : pos, over = pos.slice(top.length).reduce((t, p) => t + saldo(p), 0);
+  $('scr-s').innerHTML = `<div class="hero"><small>Totaal spaargeld</small><div class="big">${eur(tot)}</div><div class="stats"><div class="st"><small>Inclusief beleggingen</small><div class="pl sv">${eur(tot + S.assets.reduce((t, a) => { const c = calc(a); return t + (c.v ?? c.inv); }, 0))}</div></div></div></div>`
+    + (L.length > 1 && tot > 0 ? `<div class="bar">${pos.map(p => `<i style="flex:${saldo(p)};background:${p.c}" title="${esc(p.name)} ${pcs(saldo(p) / tot * 100)}"></i>`).join('')}</div>
+      <div class="lgd">${top.map(p => `<span><i style="background:${p.c}"></i>${esc(p.name)} ${pcs(saldo(p) / tot * 100)}</span>`).join('')}${over > 0 ? `<span><i style="background:var(--mute);opacity:.5"></i>Overig ${pcs(over / tot * 100)}</span>` : ''}</div>` : '')
+    + (L.length ? '<div class="pots">' + L.map(p => `<button class="row" data-pot="${p.id}"><span class="lg t" style="--c:${p.c}">${esc(p.name.slice(0, 2).toUpperCase())}</span><span class="m"><b>${esc(p.name)}</b>${verschil(p)}</span><span class="r"><b>${eur(saldo(p))}</b></span></button>`).join('') + '</div>'
+      : '<div class="empty">Nog geen spaarpotten.<br>Tik op + om je eerste toe te voegen.</div>');
+}
+
+/* nieuwe pot, of naam en doel wijzigen */
+function potForm(p) {
+  cur = p ? p.id : null;
+  open(`${kop(p ? 'Spaarpot wijzigen' : 'Spaarpot toevoegen')}
+  <form data-form="pot" novalidate>
+    ${p ? '' : `<div class="chips">${PIDEE.map(n => `<button type="button" class="chip" data-idee="${n}">${n}</button>`).join('')}</div>`}
+    <label>Naam<input name="name" value="${p ? esc(p.name) : ''}"></label>
+    ${p ? '' : '<label>Bedrag (€, optioneel)<input name="start" inputmode="decimal"></label>'}
+    <button class="btn">${p ? 'Opslaan' : 'Toevoegen'}</button></form>`, 'potform');
+}
+
+function potDetail() {
+  const p = getPot(); if (!p) return close();
+  const rows = p.moves.slice().sort((a, b) => b.d.localeCompare(a.d)).map(m => `<div class="buy plain"><span class="bd">${fdate(m.d)}</span><span class="bv ${cls(m.eur)}">${sg(m.eur)}</span><button data-mdel="${m.id}" aria-label="Verwijderen">✕</button></div>`).join('');
+  open(`${kop(esc(p.name))}
+  <div class="big">${eur(saldo(p))}</div>
+  <form data-form="potmove" novalidate>
+    <div class="two"><label>Bedrag (€)<input name="eur" inputmode="decimal"></label><label>Datum<input type="date" name="d" value="${today()}" max="${today()}"></label></div>
+    <label>Actie<select name="richting"><option value="1">Storten</option><option value="-1">Opnemen</option></select></label>
+    <button class="btn">Opslaan</button></form>
+  <h3>Verrichtingen</h3>${rows || '<p class="hint">Nog geen verrichtingen.</p>'}
+  <button class="lnk" data-pa="edit">Naam wijzigen</button><button class="lnk dl" data-pa="rm">Spaarpot verwijderen</button>`, 'pot');
+}
+
+function potSubmit(k, d, say) {
+  if (k === 'pot') {
+    const name = d.name.trim(), start = bedrag(d.start);
+    if (!name) return say('Vul een naam in.');
+    if ((d.start || '').trim() && !(start >= 0)) return say('Controleer het bedrag.');
+    let p = getPot();
+    const ex = pots().find(x => x !== p && pkey(x.name) === pkey(name));
+    if (ex && p) return say('Er bestaat al een pot met deze naam.');
+    if (ex) {
+      cur = ex.id;
+      if (!(start > 0)) return potDetail();
+      const m = { id: uid(), d: today(), eur: start }; ex.moves.push(m); save(); close(); renderTabs();
+      return toast('Toegevoegd aan ' + ex.name, () => { ex.moves = ex.moves.filter(x => x !== m); save(); renderTabs(); });
+    }
+    if (p) Object.assign(p, { name });
+    else { p = { id: uid(), name, moves: start > 0 ? [{ id: uid(), d: today(), eur: start }] : [] }; pots().push(p); cur = p.id; }
+  } else {
+    const p = getPot(), n = bedrag(d.eur) * d.richting;
+    if (!n) return say('Vul een bedrag in.');
+    if (!d.d) return say('Kies een datum.');
+    if (saldo(p) + n < -0.005) return say('Er staat niet genoeg in deze pot.');
+    p.moves.push({ id: uid(), d: d.d, eur: n });
+  }
+  save(); renderTabs(); potDetail();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target, q = s => t.closest(s);
+  let b;
+  if ((b = q('[data-tab]'))) { S.tab = b.dataset.tab; save(); hideToast(); renderTabs(); return scrollTo(0, 0); }
+  if ((b = q('[data-pot]'))) { cur = b.dataset.pot; return potDetail(); }
+  if ((b = q('[data-idee]'))) { b.closest('form').elements.name.value = b.dataset.idee; return; }
+  if ((b = q('[data-mdel]'))) { const p = getPot(), m = p.moves.find(x => x.id === b.dataset.mdel); p.moves = p.moves.filter(x => x !== m); save(); renderTabs(); potDetail(); return toast('Verrichting verwijderd', () => { p.moves.push(m); save(); renderTabs(); if (cur === p.id) potDetail(); }); }
+  if ((b = q('[data-pa]'))) {
+    const p = getPot();
+    if (b.dataset.pa === 'edit') return potForm(p);
+    const i = pots().indexOf(p); pots().splice(i, 1); save(); close(); renderTabs(); toast(p.name + ' verwijderd', () => { pots().splice(i, 0, p); save(); renderTabs(); });
+  }
+});
+
+mergePots(); lbl(); render(); refresh();
