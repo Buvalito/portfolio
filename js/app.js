@@ -258,7 +258,7 @@ $('file').onchange = e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(refresh, 60000);
 /* ───── spaargeld ───── */
-const PIDEE = ['Buffer', 'Eigen inbreng huis', 'Reisspaarpot'];
+const PIDEE = ['Buffer', 'Eigen inbreng', 'Reizen'];
 const PKLEUR = ['#4285f4', '#f4a62a', '#0f9d58', '#9b59d0', '#e8605a', '#14a7b8'];
 const bedrag = v => { v = String(v || '').trim().replace(/[\s€]/g, ''); return val(/^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v); };
 const pkey = n => String(n).trim().toLowerCase();
